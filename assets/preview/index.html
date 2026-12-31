@@ -172,6 +172,6 @@ try{
   $('view').addEventListener('keydown',e=>{ const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key]; if(!k)return; e.preventDefault(); const s=new T.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)); s.theta+=k[0]; s.phi=Math.min(3,Math.max(.1,s.phi+k[1])); cam.position.setFromSpherical(s).add(orbit.target); draw(); });
   $('pic').addEventListener('click',zoom); $('pic').addEventListener('keydown',e=>{ if(e.target!==$('pic'))return; if(e.key==='Enter'||e.key===' '){e.preventDefault(); zoom();} const d={ArrowLeft:-1,ArrowRight:1}[e.key], n=step+d; if(d&&!$('pic').classList.contains('big')&&n>=(asset().models.length?-1:0)&&n<asset().steps.length){e.preventDefault(); go(n); if(n<0)$('view').focus();} });
   for(const t of['dragover','dragleave','drop'])$('stage').addEventListener(t,e=>{e.preventDefault(); $('stage').classList.toggle('drop',t==='dragover'); if(t==='drop')openFile(e.dataTransfer.files[0]);});
-  light(); assets=await fetch('models.json').then(r=>r.json()); $('asset').append(...assets.map(a=>new Option(a.label,a.id))); $('assetbox').hidden=assets.length<2; openAsset();
+  light(); assets=await fetch('models.json').then(r=>r.json()); for(const a of assets)a.steps??=[]; $('asset').append(...assets.map(a=>new Option(a.label,a.id))); $('assetbox').hidden=assets.length<2; openAsset();
 }catch(e){ console.error(e); msg(R?'The list of models could not be loaded. Reload the page to try again.':'3D is turned off in this browser, so the model cannot be shown.'); }
 </script></body></html>

@@ -3,7 +3,7 @@ blender -b --factory-startup --python-exit-code 1 -P barrel.py -- detailed.glb o
 Every board is one upright strip, so the grain runs on behind the hoops and the texture seams hide in the gaps between boards."""
 import sys,os,math
 from pathlib import Path   # the nearest installed copy of the skill: in this project first, then in the home folder
-sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) if (p:=d/".claude/skills/image-to-lowpoly/scripts").is_dir()))
+sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) for p in d.glob(".*/skills/image-to-lowpoly/scripts")))   # .claude, .agents or the folder of another agent
 from lowpoly import *
 src,outdir=sys.argv[sys.argv.index("--")+1:]; high=open_high(src); L=LowPoly(); N=16; C=-.004
 # height and radius, measured on the detailed barrel; hoops and rivets come from the normal map

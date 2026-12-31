@@ -1,24 +1,33 @@
 # Image to low poly
 
-A Claude Code skill that turns one picture, or only an idea, into a small 3D prop for a game.
+A skill for AI coding agents that turns one picture, or only an idea, into a small 3D prop for a game.
 
-AI can make a 3D model from a picture, but the result isn't ready for a game. It has about 100,000 triangles, muddy colours, and dents that nobody drew. A Blender add-on that only calls the AI leaves you with that model. In this skill, the AI model is a middle step. Claude studies it, builds a clean low-poly shape over it in Blender, copies the detail into textures, and gives it new materials that match your picture.
+AI can make a 3D model from a picture, but the result isn't ready for a game. It has about 100,000 triangles, muddy colours, and dents that nobody drew. A Blender add-on that only calls the AI leaves you with that model. In this skill, the AI model is a middle step. Your agent studies it, builds a clean low-poly shape over it in Blender, copies the detail into textures, and gives it new materials that match your picture.
 
 ![A chest and a barrel in four steps: concept picture, AI 3D model, rebuilt low-poly shape, finished prop](docs/steps.jpg)
 
 ## How it works
 
-1. **Concept.** Bring a picture, or let Claude make one. You approve it before anything else happens.
+1. **Concept.** Bring a picture, or let the agent make one. You approve it before anything else happens.
 2. **AI 3D model.** A free online service turns the picture into a detailed model in about 40 seconds.
-3. **Clean-up in Blender.** Claude measures the model, builds a new shape with a few hundred triangles, and bakes the detail into normal, roughness and metal maps.
+3. **Clean-up in Blender.** The agent measures the model, builds a new shape with a few hundred triangles, and bakes the detail into normal, roughness and metal maps.
 4. **Materials.** Sharp wood, metal and other surfaces come from [Poly Haven](https://polyhaven.com) scans or from your own picture.
-5. **Check.** Claude compares the result with your picture from every side and fixes what is wrong.
+5. **Check.** The agent compares the result with your picture from every side and fixes what is wrong.
 
 You get a GLB file, which Unity, Unreal, Godot, Blender and three.js can use, and a web page to spin the model.
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs), Python 3.10 or newer, and [Blender](https://www.blender.org/download/). I use Blender 5.3. On Windows, also install [Git for Windows](https://git-scm.com/download/win), because the commands use Git Bash.
+You need Python 3.10 or newer, [Blender](https://www.blender.org/download/), and an AI agent that supports [Agent Skills](https://agentskills.io), can run commands and can look at pictures. I use Claude Code and Blender 5.3. On Windows, also install [Git for Windows](https://git-scm.com/download/win), because the commands use Git Bash.
+
+The skill goes into the skills folder of your agent:
+
+| Your agent | Folder |
+|---|---|
+| Claude Code | `~/.claude/skills` |
+| Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode | `~/.agents/skills` |
+
+The commands below are for Claude Code. For another agent, change the folder.
 
 1. Get the skill:
 
@@ -45,7 +54,7 @@ If the check can't find Blender, set `BLENDER` to the full path of the program. 
 [Environment]::SetEnvironmentVariable('BLENDER', 'D:\Blender\blender.exe', 'User')
 ```
 
-Restart Claude Code after you change a setting like this.
+Restart your agent after you change a setting like this.
 
 ## Your keys
 
@@ -80,7 +89,7 @@ Without Cloudflare you can still bring your own pictures, or make about 3 a day 
    ```
 
    On Mac or Linux, set the same two names in your shell profile.
-5. Restart Claude Code.
+5. Restart your agent.
 
 ## Use
 
@@ -93,11 +102,11 @@ Start a new chat in your project folder and say what you want:
 ## Limits
 
 - It works for props, such as chests, barrels and bottles. Characters need extra work, and fur turns into spikes.
-- Results differ between runs. Claude sometimes has to make the AI model twice.
+- Results differ between runs. The agent sometimes has to make the AI model twice.
 - Up close you can see the flat edges of the shape.
 - Your picture goes to a [public app](https://huggingface.co/spaces/Upsampler/trellis-2) made by someone else, and your text goes to the picture service. Don't send private or client work.
 - That app can change or go offline. `scripts/to3d.py` is the only file that uses it.
-- I tested it on Windows 10. Mac and Linux are not tested.
+- I tested it with Claude Code on Windows 10. I haven't tried other agents, Mac or Linux. If something breaks there, open an issue.
 
 ## Make the 3D model on your own graphics card
 
@@ -111,4 +120,4 @@ This is optional and works on Windows with an NVIDIA card. On my 4 GB card it ta
 
 The code is under the [MIT license](LICENSE). The 3D step runs Microsoft's [TRELLIS.2](https://huggingface.co/microsoft/TRELLIS.2-4B). Scanned materials come from [Poly Haven](https://polyhaven.com) and are CC0. AI made the example pictures. Cloudflare's picture model has [its own terms](https://bfl.ai/legal/terms-of-service), so read them before you sell what you make.
 
-To update, run `git -C "$HOME/.claude/skills/image-to-lowpoly" pull`.
+To update, run `git -C "$HOME/.claude/skills/image-to-lowpoly" pull`, with your own folder.

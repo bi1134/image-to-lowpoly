@@ -11,7 +11,7 @@ It uses Cloudflare when `FREE_IMAGE_CF_ACCOUNT` and `FREE_IMAGE_CF_TOKEN` are se
 1. Write a full prompt: subject, setting, light, framing, style. Put any text to show in the image in quotes.
 2. Put the style first and name the medium. The model drifts to photos: "painted" alone gave a photo-like result. Try "Flat 2D gouache illustration, visible brush strokes, ...".
 3. Run it. Save into the project folder with a new name; the script will not overwrite a file.
-4. Look at the image with Read before showing it. Check hands, text and style. If it is wrong, fix the prompt and retry once; each try uses the daily limit.
+4. Look at the image before showing it. Check hands, text and style. If it is wrong, fix the prompt and retry once; each try uses the daily limit.
 5. Show it to the user and give the seed. On Cloudflare the same seed keeps the composition but changes details, so keep every image you like; you cannot recreate it.
 
 ## Edit a picture or keep a character the same

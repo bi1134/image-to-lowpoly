@@ -2,7 +2,7 @@
 blender -b --factory-startup --python-exit-code 1 -P chest.py -- detailed.glb outdir"""
 import sys,os,bpy,bmesh
 from pathlib import Path   # the nearest installed copy of the skill: in this project first, then in the home folder
-sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) if (p:=d/".claude/skills/image-to-lowpoly/scripts").is_dir()))
+sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) for p in d.glob(".*/skills/image-to-lowpoly/scripts")))   # .claude, .agents or the folder of another agent
 from lowpoly import *
 src,outdir=sys.argv[sys.argv.index("--")+1:]; high=open_high(src); L=LowPoly()
 

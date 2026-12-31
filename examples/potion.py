@@ -2,7 +2,7 @@
 blender -b --factory-startup --python-exit-code 1 -P potion.py -- outdir"""
 import sys
 from pathlib import Path   # the nearest installed copy of the skill: in this project first, then in the home folder
-sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) if (p:=d/".claude/skills/image-to-lowpoly/scripts").is_dir()))
+sys.path.insert(0,next(str(p) for d in (*Path(__file__).resolve().parents,Path.home()) for p in d.glob(".*/skills/image-to-lowpoly/scripts")))   # .claude, .agents or the folder of another agent
 from shapes import *
 outdir=sys.argv[sys.argv.index("--")+1]; bpy.ops.wm.read_factory_settings(use_empty=True); P=Prop(limit=400)
 GLASS=P.material("glass",(40,120,90),.25); GOLD=P.material("gold",(236,181,84),.3,1); CORK=P.material("cork",(150,104,66),.8)

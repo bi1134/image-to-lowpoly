@@ -65,6 +65,7 @@ The first time on a computer, run `python "$S/scripts/check_setup.py"`. It lists
       ```bash
       python -I "$S/scripts/library.py" find "$W/wood.png" wood grain
       python -I "$S/scripts/library.py" get "$W/lib/walnut" black_walnut_veneer_02
+      python -I "$S/scripts/library.py" get "$W/lib/iron" green_metal_rust          # the two scans of the barrel example
       ```
       Read the sheet. Compare grain, wear and paint with the concept, not colour: the recipe sets the colour. Avoid scans with board gaps, because the script makes the gaps. Find a scan for the metal too.
    2. If no scan has the concept's look, such as worn paint or a painted style, make the material from the concept. Cut the flat parts out of the picture, then let the image AI paint a sharp version. This needs the Cloudflare keys.

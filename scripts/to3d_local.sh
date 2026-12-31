@@ -4,4 +4,4 @@
 T=$(cygpath -u "$TRELLIS_DIR"); in=$(cygpath -w "$(realpath "$1")"); out=$(cygpath -w "$(realpath -m "$2")"); log="${2%.glb}.log"; shift 2
 nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -lms 500 > "$log.mem" & m=$!
 s=$(date +%s); "$T/trellis-cli.exe" "$in" "$out" --models "$(cygpath -w "$T/models/q4")" --require-gpu --webp off -v --res 512 --atlas 2048 --seed 11 "$@" > "$log" 2>&1; r=$?
-kill $m; echo "exit $r, $(($(date +%s)-s)) s, highest graphics memory $(sort -n "$log.mem" | tail -1) MiB"; rm "$log.mem" "${2%.glb}.ply"; exit $r
+kill $m; echo "exit $r, $(($(date +%s)-s)) s, highest graphics memory $(sort -n "$log.mem" | tail -1) MiB"; rm -f "$log.mem" "${log%.log}.ply"; exit $r

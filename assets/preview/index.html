@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>3D model preview</title>
+<meta name="claude:search" content="An interactive 3D model viewer, like a small Sketchfab. Pick a game asset, spin and zoom it, open its lid if it has one, and compare the low-poly version with the detailed original. A strip of pictures and videos shows every step, from concept art to baked maps. Switch between finished, plain shape, normal map, colour and wireframe views, move the light, or drop in your own GLB file.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e2324);--ink:light-dark(#1d1413,#f3ece2);--soft:light-dark(#e7efee,#1b3a3b);--red:#8e2a1f;--stage:#2c6c6d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 "Alegreya Sans",system-ui,sans-serif;display:flex;flex-direction:column;overflow-x:clip}
+main{position:relative;flex:1 1 0;min-height:300px;background:var(--stage)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+canvas:focus-visible{outline:3px solid #f2c14e;outline-offset:-3px}
+header{position:absolute;top:14px;left:18px;right:18px;color:#fff;pointer-events:none}
+h1{font-size:34px;line-height:1.05;font-weight:800;margin:0}
+header p{margin:4px 0 0}
+#msg{position:absolute;inset:auto 0 16px;text-align:center;color:#fff;pointer-events:none}
+main.drop::after{content:"Drop the GLB file here";position:absolute;inset:14px;border:3px dashed #fff;display:grid;place-items:center;color:#fff;font-size:26px;background:#2c6c6dcc}
+form{display:flex;flex-wrap:wrap;gap:12px 28px;padding:14px 18px 18px}
+fieldset{border:0;margin:0;padding:0}legend,.lab{padding:0;margin-bottom:5px;font-weight:800;display:block}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg label{position:relative;display:grid;place-items:center;min-height:44px;padding:0 14px;background:var(--soft);border-radius:6px;cursor:pointer}
+.seg input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.seg label:has(:checked){background:var(--red);color:#fff}.seg label:has(:focus-visible){outline:3px solid #d9a520;outline-offset:1px}
+input[type=range]{width:170px;max-width:100%;height:44px;margin:0;accent-color:var(--red);display:block}
+select{font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:0;border-radius:6px;background:var(--soft);color:var(--ink);max-width:100%}select:focus-visible{outline:3px solid #d9a520}
+input[type=file]{font:inherit;font-size:16px;max-width:270px;min-height:44px}
+input[type=file]::file-selector-button{font:inherit;min-height:44px;border:0;border-radius:6px;padding:0 14px;margin-inline-end:8px;background:var(--soft);color:var(--ink);cursor:pointer}
+#pic{position:absolute;inset:84px 16px 14px;margin:0;overflow:auto;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);cursor:zoom-in}#pic.film{cursor:default}#pic.big{cursor:zoom-out;grid-template:none}
+#pic img,#pic video{margin:auto;max-width:100%;max-height:100%;border-radius:4px;display:block}#pic.big img{max-width:none;max-height:none}#pic:focus-visible{outline:3px solid #f2c14e}
+#steps{flex:none;display:flex;gap:10px;overflow-x:auto;padding:12px 18px 10px;scroll-snap-type:x proximity;scroll-padding-inline:18px}
+#steps button{flex:none;width:112px;padding:0 0 6px;border:0;border-radius:6px;background:var(--soft);color:var(--ink);font:inherit;font-size:14px;line-height:1.15;cursor:pointer;scroll-snap-align:start;display:flex;flex-direction:column;text-align:start;overflow:hidden}
+#steps img,#steps i{width:112px;height:76px;object-fit:cover;object-position:top;display:grid;place-items:center;background:var(--stage);color:#fff;font:800 24px "Alegreya Sans",sans-serif}
+#steps span{padding:6px 8px 0}#steps [aria-pressed=true]{background:var(--red);color:#fff}#steps button:focus-visible{outline:3px solid #d9a520;outline-offset:1px}
+body.place header{text-shadow:0 0 3px #0009,0 1px 10px #000b}
+[hidden],.off{display:none!important}
+@media(max-width:600px){h1{font-size:28px}form{gap:10px 18px;padding:12px 16px 16px}.seg label{padding:0 11px}input[type=range]{width:145px}}
+</style></head><body>
+<main id="stage"><canvas id="view" tabindex="0" aria-label="3D model. Drag to spin, scroll or pinch to zoom, arrow keys to turn."></canvas>
+<header><h1 id="name">3D model preview</h1><p id="stats">Drag to spin, scroll or pinch to zoom</p></header><figure id="pic" tabindex="0" hidden><img id="picimg" alt=""><video id="picvid" controls loop muted playsinline hidden></video></figure><div id="msg" role="status">Loading the model</div></main>
+<nav id="steps" aria-label="Steps"></nav>
+<form id="ui">
+<div id="assetbox" hidden><label class="lab" for="asset">Asset</label><select id="asset"></select></div>
+<fieldset id="which"><legend>Model</legend><div class="seg" id="models"></div></fieldset>
+<fieldset id="viewbox" hidden><legend>View</legend><div class="seg" id="views"></div></fieldset>
+<fieldset id="airbox" hidden><legend>Light and fog</legend><div class="seg" id="airs"></div></fieldset>
+<fieldset><legend>Show</legend><div class="seg" id="looks"></div></fieldset>
+<div id="lidbox"><label class="lab" for="lid">Lid</label><input type="range" id="lid" min="0" max="100" value="0"></div>
+<div><label class="lab" for="light">Light direction</label><input type="range" id="light" min="-180" max="180" value="-35"></div>
+<div><label class="lab" for="file">Open your own GLB</label><input type="file" id="file" accept=".glb"></div>
+</form>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Reflector} from 'three/addons/objects/Reflector.js';
+import {live,canLive} from './live.js';
+import {surface} from './surface.js';
+import {pom} from './pom.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const $=i=>document.getElementById(i), msg=t=>$('msg').textContent=t;
+// To add an asset: put <id>_low.glb and <id>_high.glb beside this page and add it to models.json:
+// {"id","label","models":["low","high"],"note","steps":[{"src","label","note"}]}. A step whose src is an .mp4 plays as a video and needs a "poster" picture. models and steps may be empty. A part named *_lid opens.
+// To compare versions: "models" may hold any keys, "names" {key:label}, "files" {key:file without .glb}, "both" the label of the last button, and "pom" {key:{"height","range"}}; see pom.js.
+// A place instead of an object also gets "scene": {"fov","fog":[colour,near,far],"water":{"at","size","hide":[parts too small to see in the mirror]},"views":[{"label","eye","look","turn","tilt","zoom"}]}, in metres, Y up.
+// turn and tilt are how far the view may swing from its start, in radians; zoom is [closest, farthest] as a share of the start distance. Its light is baked into the textures. An optional "live" in it adds lit fog, beams and dust; live.js lists its fields. An optional "wire" gives wireframe colours by material name. An optional "surface" adds sharp repeating detail and shine; see surface.js.
+let assets=[], step=-1; const asset=()=>assets.find(x=>x.id===$('asset').value)||assets[0], only3d=()=>[...$('ui').children].filter(e=>e.id!=='assetbox');
+const LOOKS={finished:'Finished',shape:'Shape only',normal:'Shape + normal map',color:'Colour only',wire:'Wireframe'};
+const radios=(box,name,o,first)=>$(box).innerHTML=Object.entries(o).map(([k,v])=>`<label><input type="radio" name="${name}" id="${name}-${k}" value="${k}"${String(k)===first?' checked':''}>${v}</label>`).join('');
+const NAMES={low:'Low poly',high:'Detailed original'}, nameOf=(a,k)=>a.names?.[k]||NAMES[k]; radios('looks','look',LOOKS,'finished'); radios('airs','air',{live:'Live',simple:'Simple'},'live');
+const pick=n=>document.querySelector(`[name=${n}]:checked`).value;
+// The page's security policy can block fetch() on embedded textures; without this the loader uses plain images.
+self.createImageBitmap=undefined;
+const loader=new GLTFLoader(), cache={}; let own=null, queued=false, ask=0, R, cam, orbit, scene, sun;
+let place=null, water=null;
+let air=null, dirty=true, t0=0; const still=matchMedia('(prefers-reduced-motion: reduce)'), isLive=()=>!!place?.live&&canLive(R)&&pick('air')==='live'&&pick('look')==='finished', beams=()=>root?.getObjectByName('beams');
+const draw=()=>{ dirty=true; tick(); }, tick=()=>{ if(!queued){queued=true; requestAnimationFrame(now=>{ queued=false; if($('view').hidden)return; const again=dirty; dirty=false; if(again)orbit.update(); if(place)mist();
+  if(isLive()&&root){ air??=live(R,scene,cam,place.live,place.water?.at[1]); if(air.render(again,still.matches?0:now/1000,[water,beams()].filter(Boolean))||!still.matches)tick(); } else R.render(scene,cam); });} };
+function mist(){   // stay above the ground, and keep the air clear when the view zooms out
+  cam.position.y=Math.max(.35,cam.position.y); cam.lookAt(orbit.target); const [day,n,f]=place.fog, c=pick('look')==='wire'?'#081516':day, x=isLive()?1e5:Math.max(0,cam.position.distanceTo(orbit.target)-15)*1.1;
+  scene.background.set(c); scene.fog.color.set(c); scene.fog.near=n+x; scene.fog.far=f+x; if(water){const u=water.material.uniforms; u.fogColor.value.copy(scene.fog.color).convertLinearToSRGB(); u.fogNear.value=n+x; u.fogFar.value=f+x;}
+}
+const WATER={name:'Water',uniforms:{color:{value:null},tDiffuse:{value:null},textureMatrix:{value:null},fogColor:{value:new T.Color()},fogNear:{value:1},fogFar:{value:9}},
+  vertexShader:'uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW; void main(){ vUv=textureMatrix*vec4(position,1.); vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
+  fragmentShader:`uniform vec3 color, fogColor; uniform sampler2D tDiffuse; uniform float fogNear, fogFar; varying vec4 vUv; varying vec3 vW;
+    void main(){ vec2 p=vW.xz; float a=sin(p.x*5.+sin(p.y*3.1)*1.6)+sin(p.y*7.3+p.x*2.2), b=sin(p.x*9.1-p.y*4.7)+sin(p.y*13.+sin(p.x*6.)*1.3); vec4 u=vUv; float d=distance(vW,cameraPosition); u.xy+=vec2(a,b)*.0035*u.w*min(1.,6./d);
+      float f=pow(1.-abs(normalize(cameraPosition-vW).y),2.5); gl_FragColor=vec4(mix(color,texture2DProj(tDiffuse,u).rgb,.18+.72*f),1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar,d)); }`};
+function enter(a){   // a = the asset's "scene", or nothing for a single object
+  place=a||null; air?.dispose(); air=null; $('airbox').hidden=!place?.live||!canLive(R); if(water){water.removeFromParent(); water.dispose(); water.geometry.dispose(); water=null;}
+  cam.fov=place?place.fov:30; R.toneMappingExposure=place?1:1.15; orbit.enablePan=!place; orbit.rotateSpeed=place?.45:1; $('viewbox').hidden=!place; document.body.classList.toggle('place',!!place); if(place)radios('views','view',place.views.map(v=>v.label),'0'); else{orbit.minAzimuthAngle=-Infinity; orbit.maxAzimuthAngle=Infinity; orbit.minPolarAngle=0; orbit.maxPolarAngle=Math.PI;} $('light').parentElement.hidden=!!place;
+  for(const k of['normal','color']){ $('look-'+k).parentElement.hidden=!!place; if(place&&$('look-'+k).checked)$('look-finished').checked=true; }
+  if(!place){ if(scene.fog){scene.fog=null; cam.position.set(1.7,1.25,2.7); orbit.target.set(0,0,0);} scene.background=new T.Color(getComputedStyle($('stage')).backgroundColor); return; }
+  scene.fog=new T.Fog(place.fog[0],1,9); scene.background=new T.Color(place.fog[0]);
+  if(place.water){ water=new Reflector(new T.PlaneGeometry(...place.water.size),{color:0x141c12,textureWidth:1024,textureHeight:1024,shader:WATER,multisample:4}); water.rotation.x=-Math.PI/2; water.position.set(...place.water.at);
+    const mirror=water.onBeforeRender, hide=place.water.hide||[]; water.onBeforeRender=(...a)=>{ const o=hide.map(n=>root?.getObjectByName(n)).filter(n=>n?.visible); o.forEach(n=>n.visible=false); mirror(...a); o.forEach(n=>n.visible=true); }; }
+}
+// Wireframe: a dark solid fill hides the lines behind it, then the lines; each part gets its own colour.
+function paintWires([fill,line],c){ line.color.set(c); fill.color.copy(line.color).multiplyScalar(.10); }
+function wires(i,side){ const m=[new T.MeshBasicMaterial({side,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}),new T.MeshBasicMaterial({wireframe:true})]; paintWires(m,new T.Color().setHSL((40+i*137.5)%360/360,.75,.62)); return m; }
+function prepare(gltf){
+  const g=new T.Group(); g.add(gltf.scene); let tris=0,lid=false,n=0;
+  g.traverse(o=>{ if(o.name.endsWith('_lid'))lid=true; if(!o.isMesh)return; const a=o.material=Array.isArray(o.material)?o.material[0]:o.material, geo=o.geometry; tris+=(geo.index?geo.index.count:geo.attributes.position.count)/3*(o.count??1); if(o.isInstancedMesh)o.userData.tint=o.instanceColor;
+    if(a.map)a.map.anisotropy=8;
+    const clay={color:0xb9b2a8,roughness:.7,side:a.side};
+    o.userData.looks={finished:a,shape:new T.MeshStandardMaterial(clay),normal:new T.MeshStandardMaterial({...clay,normalMap:a.normalMap||null,normalScale:a.normalScale||new T.Vector2(1,1)}),color:new T.MeshBasicMaterial({map:a.map||null,color:a.color,side:a.side}),wire:wires(n++,a.side)}; geo.clearGroups(); geo.addGroup(0,Infinity,0); geo.addGroup(0,Infinity,1); });
+  g.userData={tris:Math.round(tris),lid}; return g;
+}
+const get=(k,file=k)=>cache[k]??=loader.loadAsync(file+'.glb',e=>msg(e.lengthComputable?`Loading ${Math.round(e.loaded/e.total*100)}%`:`Loading ${(e.loaded/1e6).toFixed(1)} MB`)).then(g=>prepare(g)).catch(e=>{delete cache[k];throw e});
+function look(){   // go to the chosen viewpoint; the limits keep the camera out of walls and leaves
+  const v=place.views[+pick('view')], e=new T.Vector3(...v.eye), l=new T.Vector3(...v.look), s=new T.Spherical().setFromVector3(e.clone().sub(l)); cam.position.copy(e); orbit.target.copy(l); cam.near=.05; cam.far=400; cam.updateProjectionMatrix();
+  const all=v.turn>=Math.PI; orbit.minAzimuthAngle=all?-Infinity:s.theta-v.turn; orbit.maxAzimuthAngle=all?Infinity:s.theta+v.turn; orbit.minPolarAngle=Math.max(.05,s.phi-v.tilt); orbit.maxPolarAngle=s.phi+Math.min(v.tilt,.12); orbit.minDistance=s.radius*v.zoom[0]; orbit.maxDistance=s.radius*v.zoom[1]; draw();
+}
+function frame(group){
+  if(place){ if(place.at!==group){place.at=group; look();} return; }
+  const s=new T.Box3().setFromObject(group), c=s.getCenter(new T.Vector3()), size=s.getSize(new T.Vector3()), r=size.length()/2||1, row=group.children.filter(x=>x!==water).length>2;   // three or more in a row: from the front and as close as fits
+  if(row)cam.position.copy(orbit.target).add(new T.Vector3(0,.22,1)); const f=Math.min(1,cam.aspect), t=Math.tan(T.MathUtils.degToRad(cam.fov/2)), d=row?Math.max(size.y*.75,size.x*.55/cam.aspect)/t+size.z/2:r/Math.sin(T.MathUtils.degToRad(cam.fov/2))/f*.96, dir=cam.position.clone().sub(orbit.target).normalize();
+  orbit.target.copy(c); cam.position.copy(c).addScaledVector(dir,d); cam.near=d/100; cam.far=d*20; cam.updateProjectionMatrix(); orbit.minDistance=Math.min(r*.4,1); orbit.maxDistance=d*4;
+}
+let root;
+async function show(refit=true){
+  const me=++ask, a=asset(), m=pick('model');
+  try{ $('name').textContent=a.label;
+    const keys=m==='both'?a.models:[m], parts=await Promise.all(keys.map(k=>get(a.id+'_'+k,a.files?.[k]).then(p=>{ const h=a.pom?.[k]; if(h&&!p.userData.pom){p.userData.pom=true; p.traverse(o=>{if(o.isMesh)pom(o.userData.looks.finished,h.height,h.range,draw);});} return p; }))); if(me!==ask)return;
+    enter(a.scene&&{...a.scene}); if(root)scene.remove(root); root=new T.Group(); if(water)root.add(water); parts.forEach((p,i)=>{p.position.x=(i-(parts.length-1)/2)*1.24; root.add(p);}); scene.add(root); if(place?.surface)surface(root,place.surface,water,draw); if(place?.wire)root.traverse(o=>{ const l=o.userData.looks, w=l&&place.wire[l.finished.name]; if(w)paintWires(l.wire,w); });
+    dress(); msg(parts.length>1?'From left: '+keys.map(k=>nameOf(a,k)).join(', '):'');
+    $('stats').textContent=(a.note?a.note+'. ':'')+parts.map(p=>p.userData.tris.toLocaleString()+' triangles').join(' and ');
+    $('lidbox').hidden=!parts.some(p=>p.userData.lid); if(refit)frame(root); draw();
+  }catch(e){ console.error(e); if(me===ask)msg('This model could not be loaded. Reload the page to try again.'); }
+}
+function dress(){ const k=pick('look'), a=-$('lid').value/100*1.75; root?.traverse(o=>{ if(o.userData.looks){o.material=o.userData.looks[k]; if(o.isInstancedMesh)o.instanceColor=k==='finished'||k==='color'?o.userData.tint:null; if(o.name==='beams')o.visible=k==='finished'&&!isLive();} if(o.userData.first===true)o.visible=k==='finished'; if(o.name.endsWith('_lid'))o.rotation.x=a; }); if(R)draw(); }
+function light(){ const a=$('light').value*Math.PI/180; sun.position.set(Math.sin(a)*3,3,Math.cos(a)*3); scene.environmentRotation.y=a; draw(); }
+async function openFile(f){
+  if(!f)return; msg('Opening '+f.name);
+  try{ const g=await loader.parseAsync(await f.arrayBuffer(),''); own=prepare(g); step=-1; $('pic').hidden=true; $('view').hidden=false; for(const b of $('steps').children)b.setAttribute('aria-pressed',false); $('name').textContent=f.name.replace(/\.glb$/i,''); document.querySelectorAll('[name=model]').forEach(r=>r.checked=false); await showOwn(); }
+  catch(e){ console.error(e); msg('That file did not open. Use a .glb file without Draco compression.'); }
+}
+// Fills the strip for the chosen asset and opens its 3D model, or its first picture when it has none.
+function openAsset(){
+  const a=asset(), has=a.models, first=has[0]||'low'; own=null; $('file').value='';
+  radios('models','model',Object.fromEntries([...has.map(k=>[k,nameOf(a,k)]),['both',a.both||'Side by side']]),first); $('which').hidden=has.length<2;
+  $('steps').replaceChildren(...[...(has.length?[{label:'3D model'}]:[]),...a.steps].map(s=>{ const b=document.createElement('button'), t=document.createElement('span'), p=document.createElement(s.src?'img':'i');
+    b.type='button'; t.textContent=s.label; if(s.src){p.src=s.poster||s.src; p.alt=''; p.loading='lazy';}else p.textContent='3D'; b.append(p,t); b.onclick=()=>go(a.steps.indexOf(s)); b.dataset.i=a.steps.indexOf(s); return b; }));
+  $('steps').hidden=!a.steps.length; $('steps').scrollLeft=0; go(has.length?-1:0);
+}
+function go(i){   // -1 is the 3D model, 0 and up are pictures
+  const a=asset(), s=a.steps[i]; step=i; $('pic').hidden=!s; $('view').hidden=!!s; only3d().forEach(e=>e.classList.toggle('off',!!s));
+  for(const b of $('steps').children){ const on=+b.dataset.i===i; b.setAttribute('aria-pressed',on); if(on)b.scrollIntoView({block:'nearest',inline:'nearest'}); }
+  $('picvid').pause();
+  if(!s){ own?showOwn():show(); return; }
+  ++ask; msg(''); $('name').textContent=a.label; $('stats').textContent=s.label+(s.note?'. '+s.note:''); $('pic').classList.remove('big'); const v=s.src.endsWith('.mp4'); $('picimg').hidden=v; $('picvid').hidden=!v; $('pic').classList.toggle('film',v);
+  if(v){ $('picvid').poster=s.poster; $('picvid').setAttribute('aria-label',s.label); if($('picvid').dataset.src!==s.src){$('picvid').src=$('picvid').dataset.src=s.src;} if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('picvid').play().catch(()=>{}); } else { $('picimg').src=s.src; $('picimg').alt=s.label; }
+}
+const zoom=()=>$('pic').classList.contains('film')||$('pic').classList.toggle('big');
+async function showOwn(){ ++ask; enter(); if(root)scene.remove(root); root=new T.Group(); root.add(own); scene.add(root); dress(); msg(''); $('stats').textContent=own.userData.tris.toLocaleString()+' triangles'; $('lidbox').hidden=!own.userData.lid; frame(root); draw(); }
+try{
+  self.preview={get R(){return R},get scene(){return scene},get cam(){return cam},get orbit(){return orbit},draw};   // for checks from the console
+  R=new T.WebGLRenderer({canvas:$('view'),antialias:true,powerPreference:'high-performance'}); R.setPixelRatio(Math.min(2,devicePixelRatio)); R.toneMapping=T.NeutralToneMapping; R.toneMappingExposure=1.15;
+  scene=new T.Scene(); scene.background=new T.Color(getComputedStyle($('stage')).backgroundColor);
+  scene.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture; scene.environmentIntensity=.75;
+  sun=new T.DirectionalLight(0xfff1dc,2.6); scene.add(sun);
+  cam=new T.PerspectiveCamera(30,1,.1,50); cam.position.set(1.7,1.25,2.7); orbit=new OrbitControls(cam,$('view')); orbit.addEventListener('change',draw);
+  const ro=new ResizeObserver(()=>{ const w=$('stage').clientWidth,h=$('stage').clientHeight; if(!w||!h)return; R.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); if(root)frame(root); draw(); }); ro.observe($('stage'));
+  $('models').addEventListener('change',()=>{own=null; $('file').value=''; go(-1);}); $('asset').addEventListener('change',openAsset);
+  $('looks').addEventListener('change',dress); $('airs').addEventListener('change',dress); $('views').addEventListener('change',look); $('lid').addEventListener('input',dress); $('light').addEventListener('input',light);
+  $('file').addEventListener('change',e=>openFile(e.target.files[0])); $('ui').addEventListener('submit',e=>e.preventDefault());
+  $('view').addEventListener('keydown',e=>{ const k={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.1],ArrowDown:[0,.1]}[e.key]; if(!k)return; e.preventDefault(); const s=new T.Spherical().setFromVector3(cam.position.clone().sub(orbit.target)); s.theta+=k[0]; s.phi=Math.min(3,Math.max(.1,s.phi+k[1])); cam.position.setFromSpherical(s).add(orbit.target); draw(); });
+  $('pic').addEventListener('click',zoom); $('pic').addEventListener('keydown',e=>{ if(e.target!==$('pic'))return; if(e.key==='Enter'||e.key===' '){e.preventDefault(); zoom();} const d={ArrowLeft:-1,ArrowRight:1}[e.key], n=step+d; if(d&&!$('pic').classList.contains('big')&&n>=(asset().models.length?-1:0)&&n<asset().steps.length){e.preventDefault(); go(n); if(n<0)$('view').focus();} });
+  for(const t of['dragover','dragleave','drop'])$('stage').addEventListener(t,e=>{e.preventDefault(); $('stage').classList.toggle('drop',t==='dragover'); if(t==='drop')openFile(e.dataTransfer.files[0]);});
+  light(); assets=await fetch('models.json').then(r=>r.json()); $('asset').append(...assets.map(a=>new Option(a.label,a.id))); $('assetbox').hidden=assets.length<2; openAsset();
+}catch(e){ console.error(e); msg(R?'The list of models could not be loaded. Reload the page to try again.':'3D is turned off in this browser, so the model cannot be shown.'); }
+</script></body></html>
